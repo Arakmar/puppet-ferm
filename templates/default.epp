@@ -1,0 +1,8 @@
+# Managed by Puppet (ferm)
+# Settings of the init script behind ferm.service. Puppet checks and loads
+# the rules itself, the init script loads the same files at boot. Without
+# the cache, which would replay preserved chains, each start reads them.
+ENABLED="yes"
+FAST="yes"
+CACHE="no"
+OPTIONS=""

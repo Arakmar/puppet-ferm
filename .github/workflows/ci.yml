@@ -1,0 +1,99 @@
+---
+# The static validations and the unit tests come from the Vox Pupuli
+# reusable workflow (https://github.com/voxpupuli/gha-puppet, beaker.yml):
+# rake validate (syntax, metadata, REFERENCE.md freshness), lint and check,
+# RuboCop, then the unit tests on every OpenVox major version of
+# metadata.json, each with the Ruby its packages ship, and the acceptance
+# tests on each supported OS in a container with the OpenVox packages (Arch
+# Linux with its own Puppet package), which load the rules in the kernel.
+# The ferm job checks the rendered configurations with ferm itself, the
+# release of Debian and Ubuntu 24.04 and the last upstream one.
+#
+# It also runs monthly: the images of the acceptance tests and Arch Linux
+# move on their own. release.yml calls it before publishing a tag.
+
+name: CI
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request: {}
+  push:
+    branches:
+      - master
+  schedule:
+    - cron: '17 5 1 * *'
+  workflow_call: {}
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  puppet:
+    name: Puppet
+    uses: voxpupuli/gha-puppet/.github/workflows/beaker.yml@v4
+
+  ferm:
+    name: ferm ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Debian 12 and 13, Ubuntu 22.04 and 24.04 ship 2.5.1
+          - name: 2.5.1 (Ubuntu 24.04 package)
+            source: package
+          # Ubuntu 26.04 and Arch Linux ship 2.7
+          - name: '2.7'
+            source: upstream
+            release: '2.7'
+    env:
+      BUNDLE_WITHOUT: system_tests:release
+      FERM_VALIDATE: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      # Only the program is extracted: the package would start a firewall on
+      # the runner. The checks run it with --remote, which needs no root.
+      - name: Get ferm
+        env:
+          FERM_SOURCE: ${{ matrix.source }}
+          FERM_RELEASE: ${{ matrix.release }}
+        run: |
+          if [ "$FERM_SOURCE" = package ]; then
+            sudo apt-get update -qq
+            (cd "$RUNNER_TEMP" && apt-get download ferm && dpkg-deb -x ferm_*.deb ferm-package)
+            echo "FERM=$RUNNER_TEMP/ferm-package/usr/sbin/ferm" >> "$GITHUB_ENV"
+          else
+            curl -fsSL "https://raw.githubusercontent.com/MaxKellermann/ferm/v${FERM_RELEASE}/src/ferm" -o "$RUNNER_TEMP/ferm"
+            chmod +x "$RUNNER_TEMP/ferm"
+            echo "FERM=$RUNNER_TEMP/ferm" >> "$GITHUB_ENV"
+          fi
+      - name: Display ferm version
+        run: '"$FERM" --version'
+      - name: Check the rendered configurations with ferm
+        run: |
+          bundle exec rake fixtures:prep
+          bundle exec rspec spec/classes spec/defines --tag ferm --format progress
+
+  tests:
+    name: Test suite
+    if: always()
+    needs:
+      - puppet
+      - ferm
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Decide whether the needed jobs succeeded or failed
+        uses: re-actors/alls-green@release/v1
+        with:
+          jobs: ${{ toJSON(needs) }}

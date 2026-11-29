@@ -1,0 +1,4 @@
+---
+# Arch Linux: ferm.service loads /etc/ferm.conf, which includes the
+# configuration of the module.
+ferm::service_config_file: '/etc/ferm.conf'

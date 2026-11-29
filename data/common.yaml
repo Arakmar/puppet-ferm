@@ -1,0 +1,12 @@
+---
+lookup_options:
+  ferm::rules:
+    merge: hash
+  ferm::snippets:
+    merge: hash
+  ferm::chains:
+    merge: hash
+  ferm::variables:
+    merge: hash
+  ferm::hooks:
+    merge: hash

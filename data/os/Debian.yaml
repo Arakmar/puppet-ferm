@@ -1,0 +1,7 @@
+---
+# Debian and Ubuntu: ferm.service runs the init script, which loads
+# /etc/ferm/ferm.conf with the settings of /etc/default/ferm. The postinst of
+# ferm 2.5.1 gives /etc/ferm to root:adm with mode 2750 at each upgrade.
+ferm::default_file: '/etc/default/ferm'
+ferm::config_group: 'adm'
+ferm::config_dir_mode: '2750'
