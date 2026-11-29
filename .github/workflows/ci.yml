@@ -1,13 +1,17 @@
 ---
 # The static validations and the unit tests come from the Vox Pupuli
-# reusable workflow (https://github.com/voxpupuli/gha-puppet, beaker.yml):
+# reusable workflow (https://github.com/voxpupuli/gha-puppet, basic.yml):
 # rake validate (syntax, metadata, REFERENCE.md freshness), lint and check,
 # RuboCop, then the unit tests on every OpenVox major version of
-# metadata.json, each with the Ruby its packages ship, and the acceptance
-# tests on each supported OS in a container with the OpenVox packages (Arch
-# Linux with its own Puppet package), which load the rules in the kernel.
-# The ferm job checks the rendered configurations with ferm itself, the
-# release of Debian and Ubuntu 24.04 and the last upstream one.
+# metadata.json, each with the Ruby its packages ship. The ferm job checks
+# the rendered configurations with ferm itself, the release of Debian and
+# Ubuntu 24.04 and the last upstream one.
+#
+# The acceptance tests load the rules in the kernel of the runner, from
+# containers on each supported OS with the OpenVox packages (Arch Linux with
+# its own Puppet package), like beaker.yml of gha-puppet. Rootless containers
+# cannot load kernel modules and the runners lack the legacy IPv6 tables:
+# the job loads the modules of the tables first.
 #
 # It also runs monthly: the images of the acceptance tests and Arch Linux
 # move on their own. release.yml calls it before publishing a tag.
@@ -35,7 +39,7 @@ permissions:
 jobs:
   puppet:
     name: Puppet
-    uses: voxpupuli/gha-puppet/.github/workflows/beaker.yml@v4
+    uses: voxpupuli/gha-puppet/.github/workflows/basic.yml@v4
 
   ferm:
     name: ferm ${{ matrix.name }}
@@ -85,12 +89,69 @@ jobs:
           bundle exec rake fixtures:prep
           bundle exec rspec spec/classes spec/defines --tag ferm --format progress
 
+  acceptance_matrix:
+    name: Acceptance matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.puppet_beaker_test_matrix }}
+    env:
+      BUNDLE_WITHOUT: development:system_tests:release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+      - name: Build the matrix from metadata.json
+        id: matrix
+        run: bundle exec metadata2gha --domain example.com
+
+  acceptance:
+    name: ${{ matrix.name }}
+    needs: acceptance_matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.acceptance_matrix.outputs.matrix) }}
+    env:
+      BUNDLE_WITHOUT: development:test:release
+      BEAKER_HYPERVISOR: container_podman
+    steps:
+      - uses: actions/checkout@v7
+      - name: Disable AppArmor
+        # https://bugs.launchpad.net/ubuntu/+source/apparmor/+bug/2093797
+        run: |
+          sudo aa-teardown || true
+          sudo systemctl disable --now apparmor.service
+      - name: Load the netfilter tables
+        run: |
+          sudo modprobe -a ip_tables iptable_filter iptable_nat iptable_mangle iptable_raw \
+            ip6_tables ip6table_filter ip6table_nat ip6table_mangle ip6table_raw
+          lsmod | grep -E '^ip6?(_tables|table_)' | sort
+      - name: Setup podman
+        run: |
+          systemctl start --user podman.socket
+          echo "DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock" >> "$GITHUB_ENV"
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+      - name: Run the acceptance tests
+        run: bundle exec rake beaker
+        env: ${{ matrix.env }}
+
   tests:
     name: Test suite
     if: always()
     needs:
       - puppet
       - ferm
+      - acceptance
     runs-on: ubuntu-24.04
     steps:
       - name: Decide whether the needed jobs succeeded or failed

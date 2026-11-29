@@ -348,12 +348,14 @@ BEAKER_HYPERVISOR=container_podman BEAKER_SETFILE=debian13-64 BEAKER_PUPPET_COLL
 
 GitHub Actions run the static validations, RuboCop, a REFERENCE.md freshness
 check and the unit tests on OpenVox 8 (Ruby 3.2) and 9 (Ruby 4.0) on every pull
-request, push to `master` and once a month, the acceptance tests on each
-supported OS with OpenVox 8 and 9 (Arch Linux with its own Puppet package),
-the matrices being built from `metadata.json` by the
-[Vox Pupuli](https://github.com/voxpupuli/gha-puppet) reusable workflow, and
+request, push to `master` and once a month through the
+[Vox Pupuli](https://github.com/voxpupuli/gha-puppet) reusable workflow,
 check the rendered configurations with the ferm of Ubuntu 24.04 (2.5.1) and
-ferm 2.7 (`.github/workflows/ci.yml`).
+ferm 2.7, and run the acceptance tests on each supported OS with OpenVox 8
+and 9 (Arch Linux with its own Puppet package), the matrices being built
+from `metadata.json` (`.github/workflows/ci.yml`). The acceptance job loads
+the modules of the iptables tables on the runner first: the containers
+cannot, and the runners lack the IPv6 ones.
 
 Pushing a `v<version>` tag runs the CI on the tagged commit, then publishes
 the module to the Puppet Forge and creates a GitHub release through the Vox
