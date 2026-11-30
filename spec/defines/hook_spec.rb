@@ -22,7 +22,7 @@ describe 'ferm::hook' do
 
         it { is_expected.to compile.with_all_deps }
         it { is_expected.to contain_file('/etc/ferm/puppet-preflight/definitions.d/01-ipset.conf').that_comes_before('Exec[ferm-preflight]') }
-        it { expect(rendered_content('/etc/ferm/definitions.d/01-ipset.conf')).to eq("# Managed by Puppet: Ferm::Hook[ipset]\n@hook pre 'ipset restore -exist -file /etc/ipset.conf';\n") }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/definitions.d/01-ipset.conf')).to eq("# Managed by Puppet: Ferm::Hook[ipset]\n@hook pre 'ipset restore -exist -file /etc/ipset.conf';\n") }
 
         it('is accepted by ferm', :ferm) { expect_valid_for_ferm }
       end
@@ -41,7 +41,7 @@ describe 'ferm::hook' do
         context "as a #{type} hook" do
           let(:params) { { type: type, command: 'logger -t ferm "rules $FERM_STATE"' } }
 
-          it { expect(rendered_content('/etc/ferm/definitions.d/50-ipset.conf')).to match(%r{^@hook #{type} 'logger -t ferm "rules \$FERM_STATE"';$}) }
+          it { expect(rendered_content('/etc/ferm/puppet-preflight/definitions.d/50-ipset.conf')).to match(%r{^@hook #{type} 'logger -t ferm "rules \$FERM_STATE"';$}) }
           it('is accepted by ferm', :ferm) { expect_valid_for_ferm }
         end
       end

@@ -35,11 +35,10 @@ describe 'ferm::rule' do
         it do
           is_expected.to contain_ferm__file('rules.d/50-web.conf').with_ensure('present')
           is_expected.to contain_file('/etc/ferm/puppet-preflight/rules.d/50-web.conf').with(group: group, mode: '0640').that_comes_before('Exec[ferm-preflight]')
-          is_expected.to contain_file('/etc/ferm/rules.d/50-web.conf').that_requires('Exec[ferm-preflight]').that_comes_before('Class[ferm::service]')
         end
 
         it do
-          expect(rendered_content('/etc/ferm/rules.d/50-web.conf')).to eq(<<~FERM)
+          expect(rendered_content('/etc/ferm/puppet-preflight/rules.d/50-web.conf')).to eq(<<~FERM)
             # Managed by Puppet: Ferm::Rule[web]
             # Web server
             domain (ip ip6) table filter chain INPUT {
@@ -72,7 +71,7 @@ describe 'ferm::rule' do
         end
 
         it do
-          expect(rendered_content('/etc/ferm/rules.d/05-masquerade.conf')).to eq(<<~FERM)
+          expect(rendered_content('/etc/ferm/puppet-preflight/rules.d/05-masquerade.conf')).to eq(<<~FERM)
             # Managed by Puppet: Ferm::Rule[masquerade]
             domain ip table nat chain POSTROUTING {
                 policy ACCEPT;
@@ -99,7 +98,7 @@ describe 'ferm::rule' do
         end
 
         it do
-          expect(rendered_content('/etc/ferm/rules.d/02-keepalived_and_vrrp.conf')).to eq(<<~FERM)
+          expect(rendered_content('/etc/ferm/puppet-preflight/rules.d/02-keepalived_and_vrrp.conf')).to eq(<<~FERM)
             # Managed by Puppet: Ferm::Rule[keepalived and vrrp]
             domain (ip ip6) table filter chain INPUT {
                 interface (eth1 br-+) {
@@ -151,7 +150,7 @@ describe 'ferm::rule' do
           }
         end
 
-        it { expect(rendered_content('/etc/ferm/rules.d/50-web.conf')).to match(%r{^domain \(ip ip6\) table filter chain \(INPUT FORWARD\) \{\n    daddr \$WEB_SERVERS outerface wg0 proto \(tcp udp\) sport 1024: dport https jump WEB;\n\}$}) }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/rules.d/50-web.conf')).to match(%r{^domain \(ip ip6\) table filter chain \(INPUT FORWARD\) \{\n    daddr \$WEB_SERVERS outerface wg0 proto \(tcp udp\) sport 1024: dport https jump WEB;\n\}$}) }
       end
 
       context 'when absent, without action nor rules' do
@@ -160,7 +159,6 @@ describe 'ferm::rule' do
         it { is_expected.to compile.with_all_deps }
 
         it { is_expected.to contain_file('/etc/ferm/puppet-preflight/rules.d/50-web.conf').with_ensure('absent') }
-        it { is_expected.to contain_file('/etc/ferm/rules.d/50-web.conf').with_ensure('absent') }
       end
 
       context 'with a raw statement ferm rejects' do

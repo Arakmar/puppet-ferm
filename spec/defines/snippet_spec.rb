@@ -32,7 +32,6 @@ describe 'ferm::snippet' do
 
         it { is_expected.to compile.with_all_deps }
         it { is_expected.to contain_file('/etc/ferm/puppet-preflight/rules.d/10-block-attacks.conf').with_content(params[:content]).that_comes_before('Exec[ferm-preflight]') }
-        it { is_expected.to contain_file('/etc/ferm/rules.d/10-block-attacks.conf').with_content(params[:content]).that_requires('Exec[ferm-preflight]') }
 
         it 'is accepted by ferm', :ferm do
           rules = expect_valid_for_ferm
@@ -45,7 +44,6 @@ describe 'ferm::snippet' do
         let(:params) { { section: 'definitions', source: 'puppet:///modules/profile/ferm/functions.conf' } }
 
         it { is_expected.to contain_file('/etc/ferm/puppet-preflight/definitions.d/50-block-attacks.conf').with(source: 'puppet:///modules/profile/ferm/functions.conf', content: nil) }
-        it { is_expected.to contain_file('/etc/ferm/definitions.d/50-block-attacks.conf').with_source('puppet:///modules/profile/ferm/functions.conf') }
       end
 
       context 'with a function used by a rule' do
@@ -66,7 +64,7 @@ describe 'ferm::snippet' do
       context 'when absent' do
         let(:params) { { ensure: 'absent' } }
 
-        it { is_expected.to contain_file('/etc/ferm/rules.d/50-block-attacks.conf').with_ensure('absent') }
+        it { is_expected.to contain_file('/etc/ferm/puppet-preflight/rules.d/50-block-attacks.conf').with_ensure('absent') }
       end
 
       context 'with both a content and a source' do

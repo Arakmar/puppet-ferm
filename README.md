@@ -294,8 +294,10 @@ interface changed:
 | `Service <\| title == 'ferm' \|> { ensure => 'stopped' }` | `service_ensure => 'stopped'` |
 
 The file names keep the order of the previous ones: `02_ssh` becomes
-`02-ssh.conf`, and the titles still sort within an order. A title's
-characters but letters, digits, `_`, `.` and `-` become `_`.
+`02-ssh.conf`, and the titles still sort within an order, but for a title
+followed by `-`, which now comes first: `02-web-admin.conf` before
+`02-web.conf`. A title's characters but letters, digits, `_`, `.` and `-`
+become `_`.
 
 ## Limitations
 

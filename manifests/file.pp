@@ -1,8 +1,9 @@
 # @summary A file of the ferm configuration, checked and loaded first
 #
-# Writes the file to the preflight copy of the configuration, then, once
-# Exec[ferm-preflight] has checked and loaded that copy, to the
-# configuration itself.
+# Writes the file to the preflight copy of the configuration, before
+# Exec[ferm-preflight] checks and loads that copy. ferm::config installs the
+# copy afterwards: the files of the defined types are all before the exec,
+# whatever the order of the classes declaring them.
 #
 # @api private
 #
@@ -19,26 +20,18 @@ define ferm::file (
 ) {
   assert_private()
 
-  $attributes = {
-    'ensure'  => $ensure ? {
-      'present' => 'file',
-      default   => 'absent',
-    },
-    'owner'   => 'root',
-    'group'   => $ferm::config_group,
-    'mode'    => '0640',
-    'content' => $content,
-    'source'  => $source,
+  $file_ensure = $ensure ? {
+    'present' => 'file',
+    default   => 'absent',
   }
 
   file { "${ferm::config_dir}/puppet-preflight/${title}":
-    *      => $attributes,
-    before => Exec['ferm-preflight'],
-  }
-
-  file { "${ferm::config_dir}/${title}":
-    *       => $attributes,
-    require => Exec['ferm-preflight'],
-    before  => Class['ferm::service'],
+    ensure  => $file_ensure,
+    owner   => 'root',
+    group   => $ferm::config_group,
+    mode    => '0640',
+    content => $content,
+    source  => $source,
+    before  => Exec['ferm-preflight'],
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "arakmar-ferm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Yoann Laissus",
   "summary": "ferm firewall, rules validated and loaded before they are installed",
   "license": "GPL-3.0-or-later",

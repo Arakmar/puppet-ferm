@@ -22,7 +22,7 @@ describe 'ferm::variable' do
 
         it { is_expected.to compile.with_all_deps }
         it { is_expected.to contain_file('/etc/ferm/puppet-preflight/definitions.d/50-LAN.conf').that_comes_before('Exec[ferm-preflight]') }
-        it { expect(rendered_content('/etc/ferm/definitions.d/50-LAN.conf')).to eq("# Managed by Puppet: Ferm::Variable[LAN]\n# The LAN\n@def $LAN = (192.0.2.0/24 2001:db8::/64);\n") }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/definitions.d/50-LAN.conf')).to eq("# Managed by Puppet: Ferm::Variable[LAN]\n# The LAN\n@def $LAN = (192.0.2.0/24 2001:db8::/64);\n") }
       end
 
       context 'used by a rule' do
@@ -48,7 +48,7 @@ describe 'ferm::variable' do
         context 'with an empty list' do
           let(:params) { { value: [] } }
 
-          it { expect(rendered_content('/etc/ferm/definitions.d/50-LAN.conf')).to match(%r{^@def \$LAN = \(\);$}) }
+          it { expect(rendered_content('/etc/ferm/puppet-preflight/definitions.d/50-LAN.conf')).to match(%r{^@def \$LAN = \(\);$}) }
           it('makes ferm write no rule', :ferm) { expect(expect_valid_for_ferm['ip'].grep(%r{5666})).to be_empty }
         end
       end
@@ -57,7 +57,7 @@ describe 'ferm::variable' do
         let(:title) { 'wan interface' }
         let(:params) { { variable: 'WAN', value: 'eth0', order: 10 } }
 
-        it { expect(rendered_content('/etc/ferm/definitions.d/10-wan_interface.conf')).to match(%r{^@def \$WAN = eth0;$}) }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/definitions.d/10-wan_interface.conf')).to match(%r{^@def \$WAN = eth0;$}) }
       end
 
       context 'with a value ferm would read as several' do

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## Release 1.0.1
+
+**Bugfixes**
+
+* Two classes declaring rules and ordered between them (`require`, `->`)
+  made a dependency cycle. The defined types now only write the preflight
+  copy, installed once it is loaded.
+
 ## Release 1.0.0
 
 First release published as `arakmar-ferm`, a rewrite of the unversioned
