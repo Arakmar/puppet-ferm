@@ -1,0 +1,10 @@
+<%- |
+  String[1]               $resource,
+  Optional[Ferm::Comment] $description,
+  String[1]               $body,
+| -%>
+# Managed by Puppet: <%= $resource %>
+<% if $description { -%>
+# <%= $description %>
+<% } -%>
+<%= $body %>

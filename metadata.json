@@ -1,0 +1,49 @@
+{
+  "name": "arakmar-ferm",
+  "version": "1.0.0",
+  "author": "Yoann Laissus",
+  "summary": "ferm firewall, rules validated and loaded before they are installed",
+  "license": "GPL-3.0-or-later",
+  "source": "https://github.com/Arakmar/puppet-ferm",
+  "project_page": "https://github.com/Arakmar/puppet-ferm",
+  "issues_url": "https://github.com/Arakmar/puppet-ferm/issues",
+  "dependencies": [
+    {
+      "name": "puppetlabs/stdlib",
+      "version_requirement": ">= 9.0.0 < 11.0.0"
+    }
+  ],
+  "operatingsystem_support": [
+    {
+      "operatingsystem": "Debian",
+      "operatingsystemrelease": [
+        "12",
+        "13"
+      ]
+    },
+    {
+      "operatingsystem": "Ubuntu",
+      "operatingsystemrelease": [
+        "22.04",
+        "24.04",
+        "26.04"
+      ]
+    },
+    {
+      "operatingsystem": "Archlinux"
+    }
+  ],
+  "requirements": [
+    {
+      "name": "openvox",
+      "version_requirement": ">= 8.0.0 < 10.0.0"
+    }
+  ],
+  "tags": [
+    "ferm",
+    "firewall",
+    "iptables",
+    "ip6tables",
+    "netfilter"
+  ]
+}

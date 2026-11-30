@@ -1,0 +1,68 @@
+<%- |
+  Boolean                $manage_base_rules,
+  Array[Ferm::Domain, 1] $domains,
+  Ferm::Policy           $input_policy,
+  Ferm::Policy           $forward_policy,
+  Ferm::Policy           $output_policy,
+  Boolean                $drop_invalid,
+  Boolean                $allow_established,
+  Boolean                $allow_loopback,
+  Boolean                $allow_icmp,
+  Boolean                $allow_ipv6_ndp,
+  Boolean                $allow_ssh,
+  Stdlib::Port           $ssh_port,
+| -%>
+# Managed by Puppet (ferm)
+@include 'definitions.d/';
+<% if $manage_base_rules { -%>
+
+domain <%= ferm::list($domains) %> table filter {
+    chain INPUT {
+        policy <%= $input_policy %>;
+<% if $drop_invalid { -%>
+        mod conntrack ctstate INVALID DROP;
+<% } -%>
+<% if $allow_established { -%>
+        mod conntrack ctstate (ESTABLISHED RELATED) ACCEPT;
+<% } -%>
+<% if $allow_loopback { -%>
+        interface lo ACCEPT;
+<% } -%>
+<% if $allow_icmp { -%>
+        proto icmp ACCEPT;
+<% } -%>
+<% if $allow_ssh { -%>
+        proto tcp dport <%= $ssh_port %> ACCEPT;
+<% } -%>
+    }
+
+    chain FORWARD {
+        policy <%= $forward_policy %>;
+<% if $drop_invalid { -%>
+        mod conntrack ctstate INVALID DROP;
+<% } -%>
+<% if $allow_established { -%>
+        mod conntrack ctstate (ESTABLISHED RELATED) ACCEPT;
+<% } -%>
+    }
+
+    chain OUTPUT {
+        policy <%= $output_policy %>;
+<% if $output_policy == 'DROP' { -%>
+<% if $allow_established { -%>
+        mod conntrack ctstate (ESTABLISHED RELATED) ACCEPT;
+<% } -%>
+<% if $allow_loopback { -%>
+        outerface lo ACCEPT;
+<% } -%>
+<% } -%>
+    }
+}
+<% if !$allow_icmp and $allow_ipv6_ndp and 'ip6' in $domains { -%>
+
+# IPv6 needs neighbour discovery
+domain ip6 table filter chain INPUT proto ipv6-icmp icmpv6-type (router-solicitation router-advertisement neighbour-solicitation neighbour-advertisement) ACCEPT;
+<% } -%>
+<% } -%>
+
+@include 'rules.d/';
