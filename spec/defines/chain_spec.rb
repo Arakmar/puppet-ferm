@@ -18,7 +18,7 @@ describe 'ferm::chain' do
 
       context 'with default parameters' do
         it { is_expected.to compile.with_all_deps }
-        it { expect(rendered_content('/etc/ferm/rules.d/00-DOCKER-USER.conf')).to eq("# Managed by Puppet: Ferm::Chain[DOCKER-USER]\ndomain (ip ip6) table filter chain DOCKER-USER;\n") }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/rules.d/00-DOCKER-USER.conf')).to eq("# Managed by Puppet: Ferm::Chain[DOCKER-USER]\ndomain (ip ip6) table filter chain DOCKER-USER;\n") }
 
         it 'creates the chain', :ferm do
           rules = expect_valid_for_ferm
@@ -31,7 +31,7 @@ describe 'ferm::chain' do
         let(:title) { 'nat-postrouting' }
         let(:params) { { domain: 'ip', table: 'nat', chain: 'POSTROUTING', policy: 'ACCEPT', description: 'NAT' } }
 
-        it { expect(rendered_content('/etc/ferm/rules.d/00-nat-postrouting.conf')).to eq("# Managed by Puppet: Ferm::Chain[nat-postrouting]\n# NAT\ndomain ip table nat chain POSTROUTING policy ACCEPT;\n") }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/rules.d/00-nat-postrouting.conf')).to eq("# Managed by Puppet: Ferm::Chain[nat-postrouting]\n# NAT\ndomain ip table nat chain POSTROUTING policy ACCEPT;\n") }
         it('is accepted by ferm', :ferm) { expect(expect_valid_for_ferm['ip']).to include('*nat', ':POSTROUTING ACCEPT [0:0]') }
       end
 
@@ -39,14 +39,14 @@ describe 'ferm::chain' do
         let(:title) { 'docker' }
         let(:params) { { chain: %w[DOCKER DOCKER-ISOLATION-STAGE-1], preserve: true, order: 1 } }
 
-        it { expect(rendered_content('/etc/ferm/rules.d/01-docker.conf')).to match(%r{^domain \(ip ip6\) table filter chain \(DOCKER DOCKER-ISOLATION-STAGE-1\) @preserve;$}) }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/rules.d/01-docker.conf')).to match(%r{^domain \(ip ip6\) table filter chain \(DOCKER DOCKER-ISOLATION-STAGE-1\) @preserve;$}) }
         it('is accepted by ferm', :ferm) { expect(expect_valid_for_ferm['ip']).to include(':DOCKER - [0:0]', ':DOCKER-ISOLATION-STAGE-1 - [0:0]') }
       end
 
       context 'when absent' do
         let(:params) { { ensure: 'absent' } }
 
-        it { is_expected.to contain_file('/etc/ferm/rules.d/00-DOCKER-USER.conf').with_ensure('absent') }
+        it { is_expected.to contain_file('/etc/ferm/puppet-preflight/rules.d/00-DOCKER-USER.conf').with_ensure('absent') }
       end
 
       context 'with a policy on a user-defined chain' do

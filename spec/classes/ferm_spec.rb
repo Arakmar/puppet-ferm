@@ -36,11 +36,12 @@ describe 'ferm' do
           end
         end
 
-        ['/etc/ferm/definitions.d', '/etc/ferm/rules.d'].each do |dir|
-          it do
-            is_expected.to contain_file(dir)
-              .with(ensure: 'directory', recurse: true, purge: true, force: true)
+        %w[definitions.d rules.d].each do |dir|
+          it 'installs a copy of the preflight directory once it is loaded' do
+            is_expected.to contain_file("/etc/ferm/#{dir}")
+              .with(ensure: 'directory', source: "/etc/ferm/puppet-preflight/#{dir}", group: group, mode: '0640', recurse: true, purge: true, force: true)
               .that_requires('Exec[ferm-preflight]')
+              .that_comes_before('Class[ferm::service]')
           end
         end
 
@@ -50,9 +51,9 @@ describe 'ferm' do
             .that_comes_before('Exec[ferm-preflight]')
         end
 
-        it do
+        it 'installs a copy of the preflight main file once it is loaded' do
           is_expected.to contain_file('/etc/ferm/ferm.conf')
-            .with(ensure: 'file', owner: 'root', group: group, mode: '0640')
+            .with(ensure: 'file', source: '/etc/ferm/puppet-preflight/ferm.conf', owner: 'root', group: group, mode: '0640')
             .that_requires('Exec[ferm-preflight]')
             .that_comes_before('Class[ferm::service]')
         end
@@ -68,7 +69,7 @@ describe 'ferm' do
         end
 
         it 'writes the base rules between the includes' do
-          expect(rendered_content('/etc/ferm/ferm.conf')).to eq(<<~FERM)
+          expect(rendered_content('/etc/ferm/puppet-preflight/ferm.conf')).to eq(<<~FERM)
             # Managed by Puppet (ferm)
             @include 'definitions.d/';
 
@@ -95,10 +96,6 @@ describe 'ferm' do
 
             @include 'rules.d/';
           FERM
-        end
-
-        it 'writes the same file to both copies' do
-          expect(rendered_content('/etc/ferm/puppet-preflight/ferm.conf')).to eq(rendered_content('/etc/ferm/ferm.conf'))
         end
 
         if debian
@@ -156,7 +153,7 @@ describe 'ferm' do
 
         it { is_expected.to compile.with_all_deps }
         it { is_expected.to contain_file('/srv/ferm/puppet-preflight/rules.d') }
-        it { is_expected.to contain_file('/srv/ferm/ferm.conf') }
+        it { is_expected.to contain_file('/srv/ferm/ferm.conf').with_source('/srv/ferm/puppet-preflight/ferm.conf') }
         it { is_expected.to contain_file('/etc/ferm.conf').with_content(%r{^@include '/srv/ferm/ferm.conf';$}) }
         it { is_expected.not_to contain_file('/etc/default/ferm') }
         it { is_expected.to contain_exec('ferm-preflight').with_command(['ferm', '/srv/ferm/puppet-preflight/ferm.conf']) }
@@ -176,7 +173,7 @@ describe 'ferm' do
         end
 
         it 'writes them' do
-          expect(rendered_content('/etc/ferm/ferm.conf')).to eq(<<~FERM)
+          expect(rendered_content('/etc/ferm/puppet-preflight/ferm.conf')).to eq(<<~FERM)
             # Managed by Puppet (ferm)
             @include 'definitions.d/';
 
@@ -214,7 +211,7 @@ describe 'ferm' do
       context 'without ICMP' do
         let(:params) { { allow_icmp: false } }
 
-        it { expect(rendered_content('/etc/ferm/ferm.conf')).not_to include('proto icmp') }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/ferm.conf')).not_to include('proto icmp') }
 
         it 'still accepts the neighbour discovery of IPv6', :ferm do
           rules = expect_valid_for_ferm
@@ -228,20 +225,20 @@ describe 'ferm' do
         context 'nor neighbour discovery' do
           let(:params) { { allow_icmp: false, allow_ipv6_ndp: false } }
 
-          it { expect(rendered_content('/etc/ferm/ferm.conf')).not_to include('icmp') }
+          it { expect(rendered_content('/etc/ferm/puppet-preflight/ferm.conf')).not_to include('icmp') }
         end
 
         context 'in IPv4 only' do
           let(:params) { { allow_icmp: false, domains: ['ip'] } }
 
-          it { expect(rendered_content('/etc/ferm/ferm.conf')).not_to include('icmp') }
+          it { expect(rendered_content('/etc/ferm/puppet-preflight/ferm.conf')).not_to include('icmp') }
         end
       end
 
       context 'without the base rules' do
         let(:params) { { manage_base_rules: false } }
 
-        it { expect(rendered_content('/etc/ferm/ferm.conf')).to eq("# Managed by Puppet (ferm)\n@include 'definitions.d/';\n\n@include 'rules.d/';\n") }
+        it { expect(rendered_content('/etc/ferm/puppet-preflight/ferm.conf')).to eq("# Managed by Puppet (ferm)\n@include 'definitions.d/';\n\n@include 'rules.d/';\n") }
         it('is accepted by ferm', :ferm) { expect_valid_for_ferm }
       end
 
@@ -269,6 +266,23 @@ describe 'ferm' do
           expect(rules['ip6']).to include(':DOCKER-USER - [0:0]', '-A INPUT --source 2001:db8::/64 --protocol tcp --dport 443 --jump ACCEPT')
           expect(rules['ip6']).not_to include(':DOCKER - [0:0]')
         end
+      end
+
+      context 'with rules in classes ordered between them' do
+        let(:pre_condition) do
+          <<~PUPPET
+            class web {
+              ferm::rule { 'https': proto => 'tcp', dport => 443, action => 'ACCEPT' }
+            }
+            class agent {
+              require web
+              ferm::rule { 'agent': proto => 'tcp', dport => 1514, action => 'ACCEPT' }
+            }
+            include agent
+          PUPPET
+        end
+
+        it { is_expected.to compile.with_all_deps }
       end
 
       context 'with an invalid policy' do

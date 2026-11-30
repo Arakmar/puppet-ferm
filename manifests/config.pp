@@ -1,11 +1,11 @@
 # @summary Writes, checks and loads the ferm configuration
 #
-# Every file goes through ferm::file: the preflight copy is written, then
+# Every file goes through ferm::file to the preflight copy, then
 # Exec[ferm-preflight] checks it (`ferm --remote`, which reads no state of
-# the host and runs no hook) and loads it, and only then is the
-# configuration updated. The exec runs as long as the two copies differ, so
-# a failure is retried at each run. When the service is not managed or
-# stopped, it only checks the copy.
+# the host and runs no hook) and loads it, and only then is the copy
+# installed, by recursive copies of its files. The exec runs as long as the
+# two trees differ, so a failure is retried at each run. When the service is
+# not managed or stopped, it only checks the copy.
 #
 # @api private
 class ferm::config {
@@ -42,10 +42,20 @@ class ferm::config {
       before => Exec['ferm-preflight'],
     }
 
+    # The directories get the search permission of their read permission
     file { "${ferm::config_dir}/${subdirectory}":
-      *       => $directory,
+      *       => $directory + { 'mode' => '0640', 'source' => "${preflight_dir}/${subdirectory}" },
       require => Exec['ferm-preflight'],
     }
+  }
+
+  file { "${ferm::config_dir}/ferm.conf":
+    ensure  => 'file',
+    owner   => 'root',
+    group   => $ferm::config_group,
+    mode    => '0640',
+    source  => "${preflight_dir}/ferm.conf",
+    require => Exec['ferm-preflight'],
   }
 
   ferm::file { 'ferm.conf':
